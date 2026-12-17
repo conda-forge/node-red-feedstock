@@ -2,6 +2,43 @@
 
 # Node-RED conda build script using Nushell
 
+# Write a third-party license report for a globally installed npm package.
+# Include transitive and platform-specific dependencies from the installed tree,
+# excluding the root package. Fail if npm returns no dependencies.
+def generate-license-report [
+    package_name: string # Name of the globally installed npm package
+    output_file: path   # Destination for the report
+] {
+    let modules_dir = ^npm root --global | str trim
+    let installed_package = $modules_dir | path join $package_name
+    let dependencies = ^npm query "*" --prefix $installed_package
+        | from json
+        | where location != ""
+        | each {|package|
+            {
+                name: $package.name
+                version: $package.version
+                path: $package.path
+                license: (match $package.license? {
+                    {type: $type} => $type
+                    $license if ($license | describe) == "string" => $license
+                    _ => "UNKNOWN"
+                })
+                author: (match $package.author? {
+                    {name: $name} => $name
+                    $author if ($author | describe) == "string" => $author
+                    _ => ""
+                })
+                homepage: ($package.homepage? | default "")
+            }
+        }
+    if ($dependencies | is-empty) {
+        error make {msg: $"npm query found no installed dependencies for ($package_name)"}
+    }
+    {dependencies: $dependencies} | to json --raw
+        | ^pnpm-licenses generate-disclaimer --json-input --output-file $output_file
+}
+
 def main [] {
     print "Starting Node-RED conda build process..."
 
@@ -39,7 +76,6 @@ def main [] {
         "conda_build.sh"
         "conda_build.log"
         "*.tgz"
-        "pnpm-lock.yaml"
         "third-party-licenses.txt"
         ""
     ] | str join "\n" | save --force --raw ($env.SRC_DIR | path join ".npmignore")
@@ -52,9 +88,7 @@ def main [] {
 
     ^npm install --global --build-from-source $package_file
 
-    # Generate license report on all platforms
-    ^pnpm install
-    ^pnpm-licenses generate-disclaimer --prod --output-file ($env.SRC_DIR | path join "third-party-licenses.txt")
+    generate-license-report $env.PKG_NAME ($env.SRC_DIR | path join "third-party-licenses.txt")
 
     # Set up service configuration
     let share_dir = if ($nu.os-info.name == "windows") { $env.LIBRARY_PREFIX | path join "share" } else { $env.PREFIX | path join "share" }
