@@ -2,7 +2,7 @@
 schema_version: 1
 
 context:
-  version: "5.0.11"
+  version: "5.0.12"
 
 package:
   name: node-red
@@ -10,7 +10,7 @@ package:
 
 source:
   - url: https://registry.npmjs.org/node-red/-/node-red-${{ version }}.tgz
-    sha256: 0aa16fcf671b36c6728bf921930cf9d4086eef08ed3dacb171f84e8ed2cd3512
+    sha256: 4a2927f1451be0c06152bef91315edff959a0aaedaecf66be409b10b0a560323
     patches:
       # conda-forge nodejs builds can report a prerelease tag in
       # process.version (e.g. v26.8.0-alpha.0.0.0). semver.satisfies() rejects
